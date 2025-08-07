@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <title>Ollama AI 챗봇</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.0/marked.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.8/purify.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <style>
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        .chat-container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 50px rgba(0,0,0,0.15);
+            overflow: hidden;
+        }
+        .chat-header {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        .chat-box {
+            height: 500px;
+            overflow-y: auto;
+            padding: 20px;
+            background: #f8fafc;
+        }
+        .message {
+            margin-bottom: 15px;
+            animation: fadeIn 0.3s ease-in;
+        }
+        .user-message {
+            display: flex;
+            justify-content: flex-end;
+        }
+        .bot-message {
+            display: flex;
+            justify-content: flex-start;
+        }
+        .message-bubble {
+            max-width: 85%;
+            padding: 12px 16px;
+            border-radius: 18px;
+            word-wrap: break-word;
+        }
+        .user-bubble {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+        }
+        .bot-bubble {
+            background: white;
+            border: 1px solid #e2e8f0;
+            color: #1e293b;
+        }
+        .input-area {
+            padding: 20px;
+            background: white;
+            border-top: 1px solid #e2e8f0;
+        }
+        .typing-indicator {
+            display: none;
+            padding: 10px 16px;
+            background: #f1f5f9;
+            color: #64748b;
+            border-radius: 18px;
+            font-style: italic;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* 마크다운 스타일 */
+        .bot-bubble h1, .bot-bubble h2, .bot-bubble h3 {
+            margin-top: 1rem;
+            margin-bottom: 0.5rem;
+            color: #1e293b;
+        }
+        .bot-bubble code {
+            background: #f1f5f9;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Monaco', 'Consolas', monospace;
+        }
+        .bot-bubble pre {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            padding: 12px;
+            margin: 8px 0;
+            overflow-x: auto;
+        }
+        .bot-bubble blockquote {
+            border-left: 4px solid #4f46e5;
+            padding-left: 12px;
+            margin: 8px 0;
+            color: #64748b;
+        }
+        .bot-bubble ul, .bot-bubble ol {
+            margin: 8px 0;
+            padding-left: 20px;
+        }
+        .send-btn {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            border: none;
+            border-radius: 12px;
+            transition: all 0.2s;
+        }
+        .send-btn:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(79, 70, 229, 0.3);
+        }
+        /* PDF 탭 스타일 */
+        .nav-tabs .nav-link {
+            color: white;
+            border: none;
+            background: transparent;
+            padding: 12px 24px;
+            margin: 0 5px;
+            border-radius: 20px;
+            transition: all 0.3s;
+        }
+        .nav-tabs .nav-link:hover {
+            background: rgba(255, 255, 255, 0.1);
+            color: white;
+        }
+        .nav-tabs .nav-link.active {
+            background: rgba(255, 255, 255, 0.2);
+            color: white;
+            border: none;
+        }
+        .pdf-upload-area {
+            min-height: 500px;
+        }
+        .upload-section {
+            background: #f8fafc;
+            border-radius: 15px;
+            padding: 20px;
+            border: 2px dashed #cbd5e1;
+        }
+        .progress-section {
+            background: #f1f5f9;
+            border-radius: 10px;
+            padding: 20px;
+        }
+        .result-section .card {
+            border: none;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            border-radius: 15px;
+        }
+        .result-section .card-header {
+            background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+            color: white;
+            border-radius: 15px 15px 0 0;
+            padding: 15px 20px;
+        }
+        #extracted-text {
+            font-family: 'Monaco', 'Consolas', monospace;
+            font-size: 12px;
+            line-height: 1.4;
+        }
+        /* 법률안 분석 탭 스타일 */
+        .law-analysis-area {
+            min-height: 600px;
+        }
+        .analysis-steps .step {
+            padding: 8px 12px;
+            margin: 5px 0;
+            border-radius: 5px;
+            background: #f8f9fa;
+            border-left: 4px solid #dee2e6;
+            transition: all 0.3s;
+        }
+        .analysis-steps .step.active {
+            background: #e3f2fd;
+            border-left-color: #2196f3;
+            font-weight: 500;
+        }
+        .analysis-steps .step.completed {
+            background: #e8f5e8;
+            border-left-color: #4caf50;
+            color: #2e7d32;
+        }
+        .analysis-content {
+            max-height: 600px;
+            overflow-y: auto;
+            font-family: 'Segoe UI', sans-serif;
+            line-height: 1.6;
+        }
+        .analysis-content h3 {
+            color: #1976d2;
+            border-bottom: 2px solid #e3f2fd;
+            padding-bottom: 8px;
+            margin: 20px 0 15px 0;
+        }
+        .analysis-content h4 {
+            color: #424242;
+            margin: 15px 0 10px 0;
+        }
+        .analysis-content ul, .analysis-content ol {
+            padding-left: 20px;
+        }
+        .analysis-content blockquote {
+            border-left: 4px solid #ff9800;
+            background: #fff8e1;
+            padding: 10px 15px;
+            margin: 15px 0;
+            border-radius: 0 5px 5px 0;
+        }
+        .bill-status {
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-weight: 500;
+            display: inline-block;
+        }
+        .status-active {
+            background: #e8f5e8;
+            color: #2e7d32;
+            border: 1px solid #4caf50;
+        }
+        .status-expired {
+            background: #ffebee;
+            color: #c62828;
+            border: 1px solid #f44336;
+        }
+        .analysis-metadata {
+            padding: 10px;
+            background: #f8f9fa;
+            border-radius: 5px;
+            border-top: 1px solid #dee2e6;
+        }
+    </style>
+</head>
+<body>
+<div class="container py-4">
+    <div class="row justify-content-center">
+        <div class="col-lg-10 col-md-11 col-sm-12">
+            <div class="chat-container">
+                <div class="chat-header">
+                    <nav>
+                        <div class="nav nav-tabs justify-content-center" id="nav-tab" role="tablist">
+                            <button class="nav-link active" id="nav-chat-tab" data-bs-toggle="tab" data-bs-target="#nav-chat" type="button" role="tab" aria-controls="nav-chat" aria-selected="true">
+                                💬 채팅
+                            </button>
+                            <button class="nav-link" id="nav-pdf-tab" data-bs-toggle="tab" data-bs-target="#nav-pdf" type="button" role="tab" aria-controls="nav-pdf" aria-selected="false">
+                                📄 PDF 파싱
+                            </button>
+                            <button class="nav-link" id="nav-law-tab" data-bs-toggle="tab" data-bs-target="#nav-law" type="button" role="tab" aria-controls="nav-law" aria-selected="false">
+                                ⚖️ 법률안 분석
+                            </button>
+                        </div>
+                    </nav>
+                </div>
+                <div class="tab-content" id="nav-tabContent">
+                    <!-- 채팅 탭 -->
+                    <div class="tab-pane fade show active" id="nav-chat" role="tabpanel" aria-labelledby="nav-chat-tab">
+                        <div id="chat-box" class="chat-box">
+                            <div class="message bot-message">
+                                <div class="message-bubble bot-bubble">
+                                    안녕하세요! 무엇을 도와드릴까요? 마크다운 형식으로 답변해드릴 수 있습니다.
+                                </div>
+                            </div>
+                        </div>
+                        <div class="typing-indicator" id="typing-indicator">
+                            챗봇이 응답 중입니다...
+                        </div>
+                        <div class="input-area">
+                            <form id="chat-form" class="d-flex gap-4">
+                                <input type="text" id="user-input" class="form-control" 
+                                       placeholder="메시지를 입력하세요... (마크다운 지원)" 
+                                       autocomplete="off" required>
+                                <button class="btn btn-primary send-btn px-4" type="submit">
+                                    전송
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                    
+                    <!-- PDF 파싱 탭 -->
+                    <div class="tab-pane fade" id="nav-pdf" role="tabpanel" aria-labelledby="nav-pdf-tab">
+                        <div class="pdf-upload-area p-4">
+                            <div class="upload-section mb-4">
+                                <h5 class="mb-3">📄 PDF 파일 업로드</h5>
+                                <div class="mb-3">
+                                    <input type="file" id="pdf-file" class="form-control" accept=".pdf" required>
+                                    <small class="form-text text-muted">PDF 파일을 선택하여 텍스트를 추출하세요.</small>
+                                </div>
+                                <div class="mb-3">
+                                    <label for="parsing-method" class="form-label">파싱 방법:</label>
+                                    <select class="form-select" id="parsing-method">
+                                        <option value="auto">자동 (권장)</option>
+                                        <option value="pdfplumber">pdfplumber</option>
+                                        <option value="pymupdf">PyMuPDF</option>
+                                        <option value="pypdf2">PyPDF2</option>
+                                    </select>
+                                </div>
+                                <button id="parse-btn" class="btn btn-success w-100" type="button">
+                                    🔍 텍스트 추출
+                                </button>
+                            </div>
+                            
+                            <div class="progress-section mb-4" id="progress-section" style="display: none;">
+                                <div class="progress">
+                                    <div class="progress-bar progress-bar-striped progress-bar-animated" role="progressbar" 
+                                         style="width: 0%" id="progress-bar">
+                                    </div>
+                                </div>
+                                <small class="text-muted mt-2 d-block" id="progress-text">처리 중...</small>
+                            </div>
+                            
+                            <div class="result-section" id="result-section" style="display: none;">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="card">
+                                            <div class="card-header">
+                                                📊 PDF 정보
+                                            </div>
+                                            <div class="card-body" id="pdf-info">
+                                                <!-- PDF 정보가 여기에 표시됩니다 -->
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="card">
+                                            <div class="card-header d-flex justify-content-between align-items-center">
+                                                📝 추출된 텍스트
+                                                <button class="btn btn-sm btn-outline-primary" id="copy-text-btn">
+                                                    📋 복사
+                                                </button>
+                                            </div>
+                                            <div class="card-body">
+                                                <textarea class="form-control" id="extracted-text" rows="15" readonly></textarea>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <!-- 법률안 분석 탭 -->
+                    <div class="tab-pane fade" id="nav-law" role="tabpanel" aria-labelledby="nav-law-tab">
+                        <div class="law-analysis-area p-4">
+                            <div class="upload-section mb-4">
+                                <h5 class="mb-3">⚖️ 법률안 PDF 업로드 및 분석</h5>
+                                
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="law-pdf-file" class="form-label">법률안 PDF 파일</label>
+                                            <input type="file" id="law-pdf-file" class="form-control" accept=".pdf" required>
+                                            <small class="form-text text-muted">법률안 PDF 파일을 선택하세요.</small>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <div class="mb-3">
+                                            <label for="analysis-date" class="form-label">분석 기준일</label>
+                                            <input type="date" id="analysis-date" class="form-control" required>
+                                            <small class="form-text text-muted">법안 분석의 기준이 되는 날짜 (YYYY-MM-DD)</small>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="mb-3">
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" id="brief-mode">
+                                        <label class="form-check-label" for="brief-mode">
+                                            📋 간단 분석 (Executive Summary만)
+                                        </label>
+                                        <small class="form-text text-muted d-block">체크 시 핵심 요약만 제공합니다.</small>
+                                    </div>
+                                </div>
+                                
+                                <button id="analyze-btn" class="btn btn-warning w-100" type="button">
+                                    ⚖️ 법률안 분석 시작
+                                </button>
+                            </div>
+                            
+                            <div class="analysis-progress-section mb-4" id="analysis-progress-section" style="display: none;">
+                                <div class="card">
+                                    <div class="card-header">
+                                        🔄 분석 진행 상황
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="progress mb-3">
+                                            <div class="progress-bar progress-bar-striped progress-bar-animated" 
+                                                 role="progressbar" style="width: 0%" id="analysis-progress-bar">
+                                            </div>
+                                        </div>
+                                        <div class="analysis-steps">
+                                            <div class="step" id="step-pdf">📄 PDF 파싱 중...</div>
+                                            <div class="step" id="step-extract">📋 법안 정보 추출 중...</div>
+                                            <div class="step" id="step-status">⚖️ 법안 상태 판정 중...</div>
+                                            <div class="step" id="step-ai">🤖 AI 분석 실행 중...</div>
+                                        </div>
+                                        <small class="text-muted mt-2 d-block" id="analysis-progress-text">준비 중...</small>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="analysis-result-section" id="analysis-result-section" style="display: none;">
+                                <!-- 법안 기본 정보 카드 (상단) -->
+                                <div class="row">
+                                    <div class="col-12 mb-4">
+                                        <div class="card">
+                                            <div class="card-header">
+                                                📋 법안 기본 정보
+                                            </div>
+                                            <div class="card-body" id="bill-info">
+                                                <!-- 법안 정보가 여기에 표시됩니다 -->
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <!-- 분석 결과 카드 (하단) -->
+                                <div class="row">
+                                    <div class="col-12 mb-3">
+                                        <div class="card">
+                                            <div class="card-header d-flex justify-content-between align-items-center">
+                                                ⚖️ 분석 결과
+                                                <div>
+                                                    <button class="btn btn-sm btn-outline-primary me-2" id="copy-analysis-btn">
+                                                        📋 복사
+                                                    </button>
+                                                    <button class="btn btn-sm btn-outline-secondary" id="download-analysis-btn">
+                                                        💾 저장
+                                                    </button>
+                                                </div>
+                                            </div>
+                                            <div class="card-body">
+                                                <div class="analysis-content" id="analysis-content">
+                                                    <!-- 분석 결과가 여기에 표시됩니다 -->
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                
+                                <div class="analysis-metadata mt-3">
+                                    <small class="text-muted">
+                                        분석 완료 시간: <span id="analysis-time">-</span> | 
+                                        사용 모델: <span id="analysis-model">-</span> | 
+                                        처리된 텍스트: <span id="analysis-text-length">-</span>자
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    const chatBox = document.getElementById('chat-box');
+    const chatForm = document.getElementById('chat-form');
+    const userInput = document.getElementById('user-input');
+    const typingIndicator = document.getElementById('typing-indicator');
+
+    // 마크다운 설정
+    marked.setOptions({
+        breaks: true,
+        gfm: true,
+        highlight: function(code, lang) {
+            if (lang && hljs.getLanguage(lang)) {
+                return hljs.highlight(code, {language: lang}).value;
+            }
+            return hljs.highlightAuto(code).value;
+        }
+    });
+
+    function addMessage(content, isUser = false) {
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `message ${isUser ? 'user-message' : 'bot-message'}`;
+        
+        const bubbleDiv = document.createElement('div');
+        bubbleDiv.className = `message-bubble ${isUser ? 'user-bubble' : 'bot-bubble'}`;
+        
+        if (isUser) {
+            bubbleDiv.textContent = content;
+        } else {
+            // 봇 메시지는 마크다운 렌더링
+            const html = marked.parse(content);
+            const sanitizedHtml = DOMPurify.sanitize(html);
+            bubbleDiv.innerHTML = sanitizedHtml;
+            
+            // 코드 하이라이팅 적용
+            bubbleDiv.querySelectorAll('pre code').forEach((block) => {
+                hljs.highlightElement(block);
+            });
+        }
+        
+        messageDiv.appendChild(bubbleDiv);
+        chatBox.appendChild(messageDiv);
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function showTyping() {
+        typingIndicator.style.display = 'block';
+        chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    function hideTyping() {
+        typingIndicator.style.display = 'none';
+    }
+
+    chatForm.addEventListener('submit', async function(e) {
+        e.preventDefault();
+        const message = userInput.value.trim();
+        if (!message) return;
+
+        // 사용자 메시지 표시
+        addMessage(message, true);
+        userInput.value = '';
+        
+        // 타이핑 인디케이터 표시
+        showTyping();
+
+        try {
+            const res = await fetch('/chat', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ message })
+            });
+            const data = await res.json();
+            
+            hideTyping();
+            addMessage(data.response, false);
+            
+        } catch (err) {
+            hideTyping();
+            addMessage('죄송합니다. 오류가 발생했습니다. 다시 시도해주세요.', false);
+        }
+    });
+
+    // Enter 키로 전송, Shift+Enter로 줄바꿈
+    userInput.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault();
+            chatForm.dispatchEvent(new Event('submit'));
+        }
+    });
+
+    // PDF 파싱 기능
+    const parseBtn = document.getElementById('parse-btn');
+    const pdfFile = document.getElementById('pdf-file');
+    const parsingMethod = document.getElementById('parsing-method');
+    const progressSection = document.getElementById('progress-section');
+    const progressBar = document.getElementById('progress-bar');
+    const progressText = document.getElementById('progress-text');
+    const resultSection = document.getElementById('result-section');
+    const pdfInfo = document.getElementById('pdf-info');
+    const extractedText = document.getElementById('extracted-text');
+    const copyTextBtn = document.getElementById('copy-text-btn');
+
+    parseBtn.addEventListener('click', async function() {
+        const file = pdfFile.files[0];
+        if (!file) {
+            alert('PDF 파일을 선택해주세요.');
+            return;
+        }
+
+        if (file.type !== 'application/pdf') {
+            alert('PDF 파일만 업로드할 수 있습니다.');
+            return;
+        }
+
+        // UI 상태 변경
+        parseBtn.disabled = true;
+        parseBtn.innerHTML = '🔄 처리 중...';
+        progressSection.style.display = 'block';
+        resultSection.style.display = 'none';
+        
+        // 진행률 애니메이션
+        let progress = 0;
+        const progressInterval = setInterval(() => {
+            progress += Math.random() * 15;
+            if (progress > 90) progress = 90;
+            progressBar.style.width = progress + '%';
+            progressText.textContent = `처리 중... ${Math.round(progress)}%`;
+        }, 500);
+
+        try {
+            const formData = new FormData();
+            formData.append('pdf_file', file);
+            formData.append('method', parsingMethod.value);
+
+            const response = await fetch('/parse-pdf', {
+                method: 'POST',
+                body: formData
+            });
+
+            clearInterval(progressInterval);
+            progressBar.style.width = '100%';
+            progressText.textContent = '완료!';
+
+            if (!response.ok) {
+                throw new Error(`서버 오류: ${response.status}`);
+            }
+
+            const data = await response.json();
+            
+            setTimeout(() => {
+                progressSection.style.display = 'none';
+                displayResults(data);
+            }, 1000);
+
+        } catch (error) {
+            clearInterval(progressInterval);
+            progressSection.style.display = 'none';
+            alert(`오류가 발생했습니다: ${error.message}`);
+        } finally {
+            parseBtn.disabled = false;
+            parseBtn.innerHTML = '🔍 텍스트 추출';
+        }
+    });
+
+    function displayResults(data) {
+        const { text_extraction, pdf_info, total_characters, word_count } = data;
+        
+        // PDF 정보 표시
+        let infoHtml = '<div class="row">';
+        
+        if (pdf_info && !pdf_info.error) {
+            infoHtml += `
+                <div class="col-12 mb-2"><strong>📄 페이지 수:</strong> ${pdf_info.page_count || 'N/A'}</div>
+                <div class="col-12 mb-2"><strong>📝 제목:</strong> ${pdf_info.title || 'N/A'}</div>
+                <div class="col-12 mb-2"><strong>👤 작성자:</strong> ${pdf_info.author || 'N/A'}</div>
+                <div class="col-12 mb-2"><strong>📊 문자 수:</strong> ${total_characters.toLocaleString()}</div>
+                <div class="col-12 mb-2"><strong>📊 단어 수:</strong> ${word_count.toLocaleString()}</div>
+                <div class="col-12 mb-2"><strong>⚙️ 사용된 방법:</strong> ${text_extraction.method || 'N/A'}</div>
+            `;
+        } else {
+            infoHtml += '<div class="col-12 text-warning">PDF 정보를 가져올 수 없습니다.</div>';
+        }
+        
+        infoHtml += '</div>';
+        pdfInfo.innerHTML = infoHtml;
+        
+        // 추출된 텍스트 표시
+        if (text_extraction.success && text_extraction.text) {
+            extractedText.value = text_extraction.text;
+        } else {
+            extractedText.value = `텍스트 추출에 실패했습니다.\n오류: ${text_extraction.error || '알 수 없는 오류'}`;
+        }
+        
+        resultSection.style.display = 'block';
+    }
+
+    // 텍스트 복사 기능
+    copyTextBtn.addEventListener('click', async function() {
+        try {
+            await navigator.clipboard.writeText(extractedText.value);
+            const originalText = copyTextBtn.innerHTML;
+            copyTextBtn.innerHTML = '✅ 복사됨';
+            setTimeout(() => {
+                copyTextBtn.innerHTML = originalText;
+            }, 2000);
+        } catch (error) {
+            // 클립보드 API가 지원되지 않는 경우 폴백
+            extractedText.select();
+            document.execCommand('copy');
+            const originalText = copyTextBtn.innerHTML;
+            copyTextBtn.innerHTML = '✅ 복사됨';
+            setTimeout(() => {
+                copyTextBtn.innerHTML = originalText;
+            }, 2000);
+        }
+    });
+
+    // 법률안 분석 기능
+    const analyzeBtn = document.getElementById('analyze-btn');
+    const lawPdfFile = document.getElementById('law-pdf-file');
+    const analysisDate = document.getElementById('analysis-date');
+    const briefMode = document.getElementById('brief-mode');
+    const analysisProgressSection = document.getElementById('analysis-progress-section');
+    const analysisProgressBar = document.getElementById('analysis-progress-bar');
+    const analysisProgressText = document.getElementById('analysis-progress-text');
+    const analysisResultSection = document.getElementById('analysis-result-section');
+    const billInfo = document.getElementById('bill-info');
+    const analysisContent = document.getElementById('analysis-content');
+    const copyAnalysisBtn = document.getElementById('copy-analysis-btn');
+    const downloadAnalysisBtn = document.getElementById('download-analysis-btn');
+
+    // 분석 기준일 기본값을 오늘 날짜로 설정
+    const today = new Date().toISOString().split('T')[0];
+    analysisDate.value = today;
+
+    // 분석 단계 관리
+    const steps = ['step-pdf', 'step-extract', 'step-status', 'step-ai'];
+    let currentStepIndex = 0;
+
+    function updateAnalysisStep(stepIndex, status = 'active') {
+        // 이전 단계들을 완료로 표시
+        for (let i = 0; i < stepIndex; i++) {
+            const stepEl = document.getElementById(steps[i]);
+            stepEl.className = 'step completed';
+        }
+        
+        // 현재 단계 표시
+        if (stepIndex < steps.length) {
+            const currentStepEl = document.getElementById(steps[stepIndex]);
+            currentStepEl.className = `step ${status}`;
+        }
+    }
+
+    function resetAnalysisSteps() {
+        steps.forEach(stepId => {
+            const stepEl = document.getElementById(stepId);
+            stepEl.className = 'step';
+        });
+    }
+
+    analyzeBtn.addEventListener('click', async function() {
+        const file = lawPdfFile.files[0];
+        const dateValue = analysisDate.value;
+        const briefValue = briefMode.checked;
+
+        // 입력 검증
+        if (!file) {
+            alert('법률안 PDF 파일을 선택해주세요.');
+            return;
+        }
+
+        if (!dateValue) {
+            alert('분석 기준일을 입력해주세요.');
+            return;
+        }
+
+        if (file.type !== 'application/pdf') {
+            alert('PDF 파일만 업로드할 수 있습니다.');
+            return;
+        }
+
+        // UI 상태 변경
+        analyzeBtn.disabled = true;
+        analyzeBtn.innerHTML = '🔄 분석 중...';
+        analysisProgressSection.style.display = 'block';
+        analysisResultSection.style.display = 'none';
+        
+        // 분석 단계 초기화
+        resetAnalysisSteps();
+        currentStepIndex = 0;
+        
+        // 진행률 시뮬레이션
+        let progress = 0;
+        const progressInterval = setInterval(() => {
+            progress += Math.random() * 10;
+            if (progress > 85) progress = 85;
+            analysisProgressBar.style.width = progress + '%';
+            
+            // 단계별 진행률 업데이트
+            if (progress > 20 && currentStepIndex < 1) {
+                updateAnalysisStep(++currentStepIndex);
+                analysisProgressText.textContent = '법안 정보를 추출하고 있습니다...';
+            } else if (progress > 40 && currentStepIndex < 2) {
+                updateAnalysisStep(++currentStepIndex);
+                analysisProgressText.textContent = '법안 상태를 판정하고 있습니다...';
+            } else if (progress > 60 && currentStepIndex < 3) {
+                updateAnalysisStep(++currentStepIndex);
+                analysisProgressText.textContent = 'AI가 법률안을 분석하고 있습니다...';
+            }
+        }, 800);
+
+        try {
+            const formData = new FormData();
+            formData.append('pdf_file', file);
+            formData.append('analysis_date', dateValue);
+            formData.append('brief_mode', briefValue);
+
+            const response = await fetch('/analyze-law', {
+                method: 'POST',
+                body: formData
+            });
+
+            clearInterval(progressInterval);
+            
+            // 진행률 완료
+            analysisProgressBar.style.width = '100%';
+            updateAnalysisStep(steps.length, 'completed');
+            analysisProgressText.textContent = '분석 완료!';
+
+            const data = await response.json();
+            
+            setTimeout(() => {
+                analysisProgressSection.style.display = 'none';
+                displayAnalysisResults(data);
+            }, 1500);
+
+        } catch (error) {
+            clearInterval(progressInterval);
+            analysisProgressSection.style.display = 'none';
+            alert(`분석 중 오류가 발생했습니다: ${error.message}`);
+        } finally {
+            analyzeBtn.disabled = false;
+            analyzeBtn.innerHTML = '⚖️ 법률안 분석 시작';
+        }
+    });
+
+    function displayAnalysisResults(data) {
+        if (!data.success) {
+            alert(`분석 실패: ${data.error}`);
+            return;
+        }
+
+        const { bill_info, analysis, metadata, structured_analysis } = data;
+        
+        // 법안 정보 표시
+        const statusClass = bill_info.is_expired ? 'status-expired' : 'status-active';
+        let billInfoHtml = `
+            <div class="mb-3">
+                <h6>📋 ${bill_info.title}</h6>
+                <div class="mb-2"><strong>의안번호:</strong> ${bill_info.number || 'N/A'}</div>
+                <div class="mb-2"><strong>발의일:</strong> ${bill_info.date || 'N/A'}</div>
+                <div class="mb-2"><strong>분석 기준일:</strong> ${bill_info.analysis_date}</div>
+                <div class="mb-2">
+                    <strong>상태:</strong><br>
+                    <span class="bill-status ${statusClass}">${bill_info.status}</span>
+                </div>
+            </div>
+        `;
+        
+        // Multi-Agent vs 단일 AI 표시
+        const analysisMethod = metadata.analysis_method || 'unknown';
+        if (analysisMethod === 'multi_agent') {
+            billInfoHtml += `
+                <div class="alert alert-success">
+                    <small>🤖 Multi-Agent 시스템으로 분석됨</small>
+                </div>
+            `;
+        }
+        
+        if (analysis.brief_mode) {
+            billInfoHtml += `
+                <div class="alert alert-info">
+                    <small>📋 간단 분석 모드 (Executive Summary)</small>
+                </div>
+            `;
+        }
+        
+        billInfo.innerHTML = billInfoHtml;
+        
+        // 디버깅: 전체 데이터 구조 출력
+        console.log('받은 전체 데이터:', data);
+        console.log('structured_analysis:', structured_analysis);
+        
+        // 구조화된 결과가 있으면 우선적으로 표시 (조건 완화)
+        if (structured_analysis && (
+            (structured_analysis.processing_metadata && structured_analysis.processing_metadata.parsing_success) ||
+            structured_analysis.executive_summary ||
+            Object.keys(structured_analysis).length > 2
+        )) {
+            console.log('구조화된 분석 결과를 표시합니다');
+            console.log('구조화된 데이터 키들:', Object.keys(structured_analysis));
+            displayStructuredAnalysis(structured_analysis);
+        } else {
+            console.log('구조화된 데이터 검증 실패:');
+            console.log('- structured_analysis 존재:', !!structured_analysis);
+            if (structured_analysis) {
+                console.log('- processing_metadata 존재:', !!structured_analysis.processing_metadata);
+                if (structured_analysis.processing_metadata) {
+                    console.log('- parsing_success:', structured_analysis.processing_metadata.parsing_success);
+                }
+            }
+            console.log('원본 텍스트 분석 결과를 표시합니다');
+            // 기존 방식: 원본 텍스트 분석 결과 표시 (마크다운 렌더링)
+            const analysisHtml = marked.parse(analysis.content);
+            const sanitizedHtml = DOMPurify.sanitize(analysisHtml);
+            analysisContent.innerHTML = sanitizedHtml;
+        }
+        
+        // 코드 하이라이팅 적용
+        analysisContent.querySelectorAll('pre code').forEach((block) => {
+            hljs.highlightElement(block);
+        });
+        
+        // 메타데이터 표시
+        document.getElementById('analysis-time').textContent = new Date().toLocaleString();
+        document.getElementById('analysis-model').textContent = metadata.model_used || 'N/A';
+        document.getElementById('analysis-text-length').textContent = (metadata.text_length || 0).toLocaleString();
+        
+        analysisResultSection.style.display = 'block';
+    }
+
+    function displayStructuredAnalysis(structuredData) {
+        console.log('displayStructuredAnalysis 호출됨:', structuredData);
+        let html = '';
+        
+        // Executive Summary
+        console.log('Executive Summary 확인:', structuredData.executive_summary);
+        if (structuredData.executive_summary) {
+            const exec = structuredData.executive_summary;
+            html += `
+                <div class="mb-4">
+                    <h3>📌 Executive Summary</h3>
+                    <div class="card">
+                        <div class="card-body">
+                            ${exec.key_issues && exec.key_issues.length > 0 ? `
+                                <p><strong>핵심 쟁점:</strong></p>
+                                <ul>
+                                    ${exec.key_issues.map(issue => `<li>${issue}</li>`).join('')}
+                                </ul>
+                            ` : ''}
+                            ${exec.passage_probability ? `<p><strong>통과 가능성:</strong> ${exec.passage_probability}</p>` : ''}
+                            ${exec.expected_schedule ? `<p><strong>예상 일정:</strong> ${exec.expected_schedule}</p>` : ''}
+                            ${exec.status ? `<p><strong>상태:</strong> ${exec.status}</p>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Bill Background
+        if (structuredData.bill_background) {
+            const background = structuredData.bill_background;
+            html += `
+                <div class="mb-4">
+                    <h3>🏗️ 1. 법안 제출 배경 및 주요 내용</h3>
+                    <div class="card">
+                        <div class="card-body">
+                            ${background.background ? `<p><strong>제출 배경:</strong> ${background.background}</p>` : ''}
+                            ${background.purpose ? `<p><strong>목적:</strong> ${background.purpose}</p>` : ''}
+                            ${background.main_content && background.main_content.length > 0 ? `
+                                <p><strong>주요 내용:</strong></p>
+                                <ul>
+                                    ${background.main_content.map(content => `<li>${content}</li>`).join('')}
+                                </ul>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Provision Analysis
+        if (structuredData.provision_analysis) {
+            const provision = structuredData.provision_analysis;
+            html += `
+                <div class="mb-4">
+                    <h3>📋 3. 주요 조항 및 쟁점 분석</h3>
+                    <div class="card">
+                        <div class="card-body">
+                            ${provision.major_issues && provision.major_issues.length > 0 ? `
+                                <p><strong>주요 쟁점:</strong></p>
+                                <ul>
+                                    ${provision.major_issues.map(issue => `<li>${issue}</li>`).join('')}
+                                </ul>
+                            ` : ''}
+                            ${provision.legal_implications ? `<p><strong>법적 영향:</strong> ${provision.legal_implications}</p>` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Stakeholder Mapping
+        if (structuredData.stakeholder_mapping) {
+            const stakeholders = structuredData.stakeholder_mapping;
+            html += `
+                <div class="mb-4">
+                    <h3>👥 4. 이해관계자 맵핑</h3>
+                    <div class="card">
+                        <div class="card-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <h5 class="text-success">찬성측</h5>
+                                    ${stakeholders.supporters && stakeholders.supporters.length > 0 ? `
+                                        <ul class="list-group list-group-flush">
+                                            ${stakeholders.supporters.map(supporter => `
+                                                <li class="list-group-item border-0 px-0">
+                                                    <strong>${supporter.name || '미상'}:</strong> ${supporter.position || '입장 미상'}
+                                                </li>
+                                            `).join('')}
+                                        </ul>
+                                    ` : '<p class="text-muted">정보 없음</p>'}
+                                </div>
+                                <div class="col-md-6">
+                                    <h5 class="text-danger">반대측</h5>
+                                    ${stakeholders.opponents && stakeholders.opponents.length > 0 ? `
+                                        <ul class="list-group list-group-flush">
+                                            ${stakeholders.opponents.map(opponent => `
+                                                <li class="list-group-item border-0 px-0">
+                                                    <strong>${opponent.name || '미상'}:</strong> ${opponent.position || '입장 미상'}
+                                                </li>
+                                            `).join('')}
+                                        </ul>
+                                    ` : '<p class="text-muted">정보 없음</p>'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // Expected Effects
+        if (structuredData.expected_effects) {
+            const effects = structuredData.expected_effects;
+            html += `
+                <div class="mb-4">
+                    <h3>🎯 6. 시행 이후 예상 효과 및 파급력</h3>
+                    <div class="card">
+                        <div class="card-body">
+                            ${effects.immediate_effects && effects.immediate_effects.length > 0 ? `
+                                <p><strong>즉각적 효과:</strong></p>
+                                <ul>
+                                    ${effects.immediate_effects.map(effect => `<li>${effect}</li>`).join('')}
+                                </ul>
+                            ` : ''}
+                            ${effects.long_term_effects && effects.long_term_effects.length > 0 ? `
+                                <p><strong>장기적 효과:</strong></p>
+                                <ul>
+                                    ${effects.long_term_effects.map(effect => `<li>${effect}</li>`).join('')}
+                                </ul>
+                            ` : ''}
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+        
+        // 구조화된 HTML 삽입
+        if (html.trim() === '') {
+            html = `
+                <div class="alert alert-warning">
+                    <h5>⚠️ 구조화된 데이터 표시 오류</h5>
+                    <p>구조화된 분석 데이터가 예상 형식과 다릅니다.</p>
+                    <details>
+                        <summary>디버그 정보</summary>
+                        <pre>${JSON.stringify(structuredData, null, 2)}</pre>
+                    </details>
+                </div>
+            `;
+        }
+        analysisContent.innerHTML = html;
+    }
+
+    // 분석 결과 복사 기능
+    copyAnalysisBtn.addEventListener('click', async function() {
+        try {
+            const textContent = analysisContent.innerText;
+            await navigator.clipboard.writeText(textContent);
+            const originalText = copyAnalysisBtn.innerHTML;
+            copyAnalysisBtn.innerHTML = '✅ 복사됨';
+            setTimeout(() => {
+                copyAnalysisBtn.innerHTML = originalText;
+            }, 2000);
+        } catch (error) {
+            // 폴백 방법
+            const textArea = document.createElement('textarea');
+            textArea.value = analysisContent.innerText;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+            
+            const originalText = copyAnalysisBtn.innerHTML;
+            copyAnalysisBtn.innerHTML = '✅ 복사됨';
+            setTimeout(() => {
+                copyAnalysisBtn.innerHTML = originalText;
+            }, 2000);
+        }
+    });
+
+    // 분석 결과 다운로드 기능
+    downloadAnalysisBtn.addEventListener('click', function() {
+        const textContent = analysisContent.innerText;
+        const billTitle = document.querySelector('#bill-info h6').textContent.replace('📋 ', '') || '법률안분석';
+        const fileName = `${billTitle}_분석결과_${new Date().toISOString().split('T')[0]}.txt`;
+        
+        const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = fileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+    });
+</script>
+</body>
+</html>
